@@ -18,6 +18,7 @@ export default function GameOverlay({ type, score, onNewGame, onContinue }: Game
 
   return (
     <div
+      className={isWin ? "win-overlay" : "game-over-overlay"}
       style={{
         position: "absolute",
         inset: 0,
@@ -25,14 +26,10 @@ export default function GameOverlay({ type, score, onNewGame, onContinue }: Game
         alignItems: "center",
         justifyContent: "center",
         zIndex: 100,
-        borderRadius: "1.25rem",
-        background: isWin
-          ? "rgba(10, 8, 30, 0.88)"
-          : "rgba(5, 3, 15, 0.88)",
-        backdropFilter: "blur(8px)",
       }}
     >
       <div
+        className="cosmic-pop"
         style={{
           textAlign: "center",
           padding: "1.5rem",
@@ -90,10 +87,11 @@ export default function GameOverlay({ type, score, onNewGame, onContinue }: Game
           style={{
             background: "rgba(255,255,255,0.06)",
             border: "1px solid rgba(255,255,255,0.12)",
-            borderRadius: "0.625rem",
-            padding: "0.5rem 1.25rem",
+            borderRadius: "1rem",
+            padding: "0.5rem 1.5rem",
             marginBottom: "1rem",
             display: "inline-block",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.14), inset 0 -1px 0 rgba(0,0,0,0.2)",
           }}
         >
           <div
@@ -109,10 +107,9 @@ export default function GameOverlay({ type, score, onNewGame, onContinue }: Game
             最終スコア
           </div>
           <div
+            className="cosmic-display"
             style={{
-              fontFamily: "'Orbitron', sans-serif",
-              fontSize: "1.5rem",
-              fontWeight: 700,
+              fontSize: "2rem",
               color: isWin ? "#ffdd44" : "#ffffff",
               textShadow: isWin ? "0 0 12px rgba(255,220,50,0.7)" : "0 0 8px rgba(255,255,255,0.4)",
             }}

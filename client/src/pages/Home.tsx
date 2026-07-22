@@ -102,16 +102,12 @@ export default function Home() {
           {/* Logo + Title */}
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div
+              className="cosmic-icon-chip"
               style={{
                 width: 42,
                 height: 42,
-                borderRadius: "50%",
                 background: "radial-gradient(circle at 35% 35%, #ffee88, #ff9900, #cc4400)",
-                boxShadow: "0 0 16px rgba(255,160,30,0.9), 0 0 32px rgba(255,100,0,0.5)",
-                flexShrink: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
+                boxShadow: "inset 0 1px 0 rgba(255,255,255,0.3), 0 0 16px rgba(255,160,30,0.9), 0 0 32px rgba(255,100,0,0.5)",
                 fontSize: "1.4rem",
               }}
             >
@@ -152,6 +148,7 @@ export default function Home() {
           <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
             <button
               onClick={() => setShowGuide((v) => !v)}
+              className="cosmic-press"
               style={{
                 fontFamily: "'Exo 2', sans-serif",
                 fontSize: "0.65rem",
@@ -161,31 +158,22 @@ export default function Home() {
                   ? "rgba(140,80,255,0.3)"
                   : "rgba(80,40,160,0.2)",
                 border: `1px solid ${showGuide ? "rgba(180,120,255,0.6)" : "rgba(120,70,220,0.4)"}`,
-                borderRadius: "0.5rem",
+                borderRadius: "9999px",
                 color: showGuide ? "rgba(220,190,255,1)" : "rgba(190,160,255,0.85)",
-                padding: "0.38rem 0.75rem",
+                padding: "0.38rem 0.875rem",
                 cursor: "pointer",
-                transition: "all 0.15s ease-out",
-                boxShadow: showGuide ? "0 0 10px rgba(140,80,255,0.3)" : "none",
+                transition: "background var(--dur-micro) var(--ease-smooth), box-shadow var(--dur-micro) var(--ease-smooth)",
+                boxShadow: showGuide ? "inset 0 1px 0 rgba(255,255,255,0.14), 0 0 10px rgba(140,80,255,0.3)" : "none",
               }}
             >
               {showGuide ? "✕ 閉じる" : "📖 図鑑"}
             </button>
             <button
               onClick={newGame}
+              className="btn-cosmic"
               style={{
-                fontFamily: "'Orbitron', sans-serif",
                 fontSize: "0.62rem",
-                fontWeight: 700,
-                letterSpacing: "0.08em",
-                background: "linear-gradient(135deg, rgba(100,40,220,0.9), rgba(140,60,255,0.8))",
-                border: "1px solid rgba(160,100,255,0.6)",
-                borderRadius: "0.5rem",
-                color: "white",
                 padding: "0.38rem 0.875rem",
-                cursor: "pointer",
-                transition: "all 0.15s ease-out",
-                boxShadow: "0 0 12px rgba(120,60,255,0.5), inset 0 1px 0 rgba(255,255,255,0.15)",
               }}
             >
               🔄 NEW
@@ -321,29 +309,25 @@ export default function Home() {
           <div
             style={{
               width: "100%",
-              background: "rgba(8,5,22,0.85)",
-              backdropFilter: "blur(20px)",
+              background: "rgba(8,5,22,0.72)",
+              backdropFilter: "blur(20px) saturate(1.9)",
               border: "1px solid rgba(140,80,255,0.3)",
               borderRadius: "1rem",
               padding: "0.875rem",
               boxShadow:
-                "0 0 24px rgba(100,50,200,0.25), inset 0 1px 0 rgba(255,255,255,0.06)",
+                "inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 24px rgba(100,50,200,0.25)",
             }}
           >
             <div
+              className="cosmic-section-label"
               style={{
                 fontFamily: "'Orbitron', sans-serif",
                 fontSize: "0.52rem",
-                fontWeight: 700,
-                letterSpacing: "0.25em",
-                color: "rgba(180,150,255,0.8)",
-                textTransform: "uppercase",
                 marginBottom: "0.625rem",
-                textAlign: "center",
                 textShadow: "0 0 8px rgba(160,120,255,0.5)",
               }}
             >
-              ✦ 天体進化図鑑 ✦
+              ✦ 天体進化図鑑
             </div>
             <CelestialGuide />
           </div>
@@ -353,22 +337,20 @@ export default function Home() {
         <div
           style={{
             width: "100%",
-            background: "rgba(8,5,22,0.7)",
-            backdropFilter: "blur(12px)",
+            background: "rgba(8,5,22,0.6)",
+            backdropFilter: "blur(12px) saturate(1.8)",
             border: "1px solid rgba(100,70,180,0.2)",
             borderRadius: "0.875rem",
             padding: "0.75rem 1rem",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)",
+            boxShadow: "inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo)",
           }}
         >
           <div
+            className="cosmic-section-label"
             style={{
               fontFamily: "'Orbitron', sans-serif",
               fontSize: "0.48rem",
-              fontWeight: 700,
-              letterSpacing: "0.25em",
               color: "rgba(150,120,220,0.65)",
-              textTransform: "uppercase",
               marginBottom: "0.375rem",
             }}
           >

@@ -140,6 +140,129 @@
    COSMIC GAME STYLES
    ============================== */
 
+/* ---- Nebula Glass design system ----
+   A frosted, saturated "glass" surface — inset specular rim + a diagonal
+   iridescent sheen — applied to every HUD/overlay panel, tuned to nebula
+   and starlight hues. Motion follows a smooth-decel / gentle-spring pair
+   so panels settle rather than snap. */
+:root {
+  --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --dur-press: 140ms;
+  --dur-micro: 200ms;
+  --dur-standard: 300ms;
+  --dur-emphasis: 440ms;
+
+  --glass-border: rgba(180, 150, 255, 0.28);
+  --glass-hi: rgba(255, 255, 255, 0.16);
+  --glass-lo: rgba(0, 0, 0, 0.28);
+  --glass-shadow: 0 1px 1px rgba(10, 5, 30, 0.3), 0 12px 34px rgba(50, 10, 100, 0.35);
+  --glass-shadow-hover: 0 2px 4px rgba(10, 5, 30, 0.35), 0 22px 50px rgba(70, 15, 140, 0.45);
+  --glass-sheen: linear-gradient(
+    135deg,
+    rgba(120, 200, 255, 0.16) 0%,
+    rgba(180, 110, 255, 0.15) 22%,
+    rgba(255, 255, 255, 0.08) 40%,
+    transparent 55%,
+    transparent 70%,
+    rgba(255, 140, 220, 0.1) 85%,
+    rgba(255, 210, 110, 0.13) 100%
+  );
+}
+
+/* General-purpose glass panel for any new HUD surface */
+.cosmic-glass {
+  position: relative;
+  overflow: hidden;
+  background: rgba(16, 10, 38, 0.58);
+  backdrop-filter: blur(20px) saturate(1.9);
+  -webkit-backdrop-filter: blur(20px) saturate(1.9);
+  border: 1px solid var(--glass-border);
+  border-radius: 1rem;
+  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), var(--glass-shadow);
+  transition: transform var(--dur-standard) var(--ease-smooth), box-shadow var(--dur-standard) var(--ease-smooth);
+}
+
+.cosmic-glass::before,
+.game-board::before,
+.score-panel::before,
+.game-over-overlay::before,
+.win-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--glass-sheen);
+  mix-blend-mode: screen;
+}
+
+.cosmic-glass-interactive {
+  cursor: pointer;
+}
+
+/* Press-scale feedback for any tappable chip/button not already using .btn-cosmic */
+.cosmic-press {
+  transition: transform var(--dur-press) var(--ease-spring);
+}
+.cosmic-press:active {
+  transform: scale(0.94);
+}
+.cosmic-glass-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), var(--glass-shadow-hover);
+}
+.cosmic-glass-interactive:active {
+  transform: scale(0.975);
+}
+
+/* Spring pop-in entrance, used by overlays/sheets */
+@keyframes cosmic-pop-in {
+  0% { opacity: 0; transform: scale(0.9); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.cosmic-pop {
+  animation: cosmic-pop-in var(--dur-emphasis) var(--ease-spring) both;
+}
+
+/* Oversized, light-weight hero numeral (score / final score) */
+.cosmic-display {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+/* Section label with a trailing divider rule */
+.cosmic-section-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: 'Exo 2', sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(190, 160, 255, 0.75);
+  white-space: nowrap;
+}
+.cosmic-section-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, rgba(180, 150, 255, 0.35), transparent);
+}
+
+/* Two-tone radial icon chip (HUD icons, logo mark) */
+.cosmic-icon-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 12px rgba(120, 70, 255, 0.3);
+  flex-shrink: 0;
+}
+
 /* Starfield background */
 .starfield {
   position: fixed;
@@ -203,15 +326,19 @@
 
 /* Game board */
 .game-board {
+  position: relative;
+  overflow: hidden;
   background: oklch(0.12 0.06 270 / 0.7);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px) saturate(1.9);
+  -webkit-backdrop-filter: blur(20px) saturate(1.9);
   border: 1px solid oklch(0.6 0.15 285 / 0.3);
   border-radius: 1.25rem;
   padding: 0.75rem;
   box-shadow:
+    inset 0 1px 0 var(--glass-hi),
+    inset 0 -1px 0 var(--glass-lo),
     0 0 40px oklch(0.45 0.25 285 / 0.3),
-    0 0 80px oklch(0.45 0.25 285 / 0.1),
-    inset 0 1px 0 oklch(1 0 0 / 0.1);
+    0 0 80px oklch(0.45 0.25 285 / 0.1);
 }
 
 /* Grid cell */
@@ -219,6 +346,7 @@
   background: oklch(0.08 0.04 265 / 0.6);
   border-radius: 0.75rem;
   border: 1px solid oklch(1 0 0 / 0.05);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 /* Tile base — framer-motion handles all movement/scale animations */
@@ -232,17 +360,44 @@
   font-weight: 700;
   user-select: none;
   position: absolute;
+  overflow: hidden;
+  /* Shared glass rim (specular highlight/shadow); each tile-N adds its own
+     colored glow via `filter: drop-shadow(...)` so the two layer instead
+     of one overwriting the other. */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.22);
   /* No CSS transition — framer-motion drives transform via GPU */
   will-change: transform;
 }
 
+/* Diagonal iridescent sheen shared by every tile */
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    transparent 35%,
+    transparent 65%,
+    rgba(255, 255, 255, 0.1) 100%
+  );
+  mix-blend-mode: screen;
+}
+
 /* Score panel */
 .score-panel {
+  position: relative;
+  overflow: hidden;
   background: oklch(0.12 0.06 270 / 0.7);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px) saturate(1.9);
+  -webkit-backdrop-filter: blur(20px) saturate(1.9);
   border: 1px solid oklch(0.6 0.15 285 / 0.3);
   border-radius: 1rem;
-  box-shadow: 0 0 20px oklch(0.45 0.25 285 / 0.2);
+  box-shadow:
+    inset 0 1px 0 var(--glass-hi),
+    inset 0 -1px 0 var(--glass-lo),
+    0 0 20px oklch(0.45 0.25 285 / 0.2);
 }
 
 /* HUD text */
@@ -262,7 +417,7 @@
   text-shadow: 0 0 10px oklch(0.65 0.25 285 / 0.8);
 }
 
-/* Button cosmic style */
+/* Button cosmic style — pill-shaped by default; opt out with .cosmic-rect */
 .btn-cosmic {
   font-family: 'Orbitron', sans-serif;
   font-size: 0.75rem;
@@ -271,22 +426,26 @@
   text-transform: uppercase;
   background: linear-gradient(135deg, oklch(0.45 0.25 285), oklch(0.55 0.22 310));
   border: 1px solid oklch(0.65 0.25 285 / 0.5);
-  border-radius: 0.625rem;
+  border-radius: 9999px;
   color: white;
   padding: 0.5rem 1.25rem;
   cursor: pointer;
-  transition: all 0.15s ease-out;
-  box-shadow: 0 0 15px oklch(0.45 0.25 285 / 0.4);
+  transition: transform var(--dur-press) var(--ease-spring), box-shadow var(--dur-standard) var(--ease-smooth), background var(--dur-standard) var(--ease-smooth);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 15px oklch(0.45 0.25 285 / 0.4);
+}
+
+.btn-cosmic.cosmic-rect {
+  border-radius: 0.625rem;
 }
 
 .btn-cosmic:hover {
   transform: translateY(-1px);
-  box-shadow: 0 0 25px oklch(0.45 0.25 285 / 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 25px oklch(0.45 0.25 285 / 0.6);
   background: linear-gradient(135deg, oklch(0.5 0.25 285), oklch(0.6 0.22 310));
 }
 
 .btn-cosmic:active {
-  transform: scale(0.97) translateY(0);
+  transform: scale(0.96) translateY(0);
 }
 
 /* Particle burst */
@@ -306,88 +465,101 @@
 
 /* Game over overlay */
 .game-over-overlay {
+  position: relative;
+  overflow: hidden;
   background: oklch(0.04 0.03 265 / 0.85);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(20px) saturate(1.9);
+  -webkit-backdrop-filter: blur(20px) saturate(1.9);
   border-radius: 1.25rem;
   border: 1px solid oklch(0.65 0.25 25 / 0.5);
-  box-shadow: 0 0 40px oklch(0.65 0.25 25 / 0.3);
+  box-shadow:
+    inset 0 1px 0 var(--glass-hi),
+    inset 0 -1px 0 var(--glass-lo),
+    0 0 40px oklch(0.65 0.25 25 / 0.3);
 }
 
 /* Win overlay */
 .win-overlay {
+  position: relative;
+  overflow: hidden;
   background: oklch(0.04 0.03 265 / 0.85);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(20px) saturate(1.9);
+  -webkit-backdrop-filter: blur(20px) saturate(1.9);
   border-radius: 1.25rem;
   border: 1px solid oklch(0.75 0.2 80 / 0.5);
-  box-shadow: 0 0 40px oklch(0.75 0.2 80 / 0.3);
+  box-shadow:
+    inset 0 1px 0 var(--glass-hi),
+    inset 0 -1px 0 var(--glass-lo),
+    0 0 40px oklch(0.75 0.2 80 / 0.3);
 }
 
-/* Tile color themes */
+/* Tile color themes — colored glow via `filter: drop-shadow`, layered
+   on top of the shared glass rim/sheen from the base `.tile` rule above. */
 .tile-2 {
   background: linear-gradient(135deg, #4a4a5a, #6a6a7a);
-  box-shadow: 0 0 12px rgba(150, 150, 180, 0.4);
+  filter: drop-shadow(0 0 12px rgba(150, 150, 180, 0.4));
   border: 1px solid rgba(180, 180, 200, 0.3);
 }
 .tile-4 {
   background: linear-gradient(135deg, #3a4a6a, #5a7aaa);
-  box-shadow: 0 0 14px rgba(100, 150, 220, 0.5);
+  filter: drop-shadow(0 0 14px rgba(100, 150, 220, 0.5));
   border: 1px solid rgba(150, 190, 255, 0.4);
 }
 .tile-8 {
   background: linear-gradient(135deg, #1a3a6a, #2a6aaa);
-  box-shadow: 0 0 16px rgba(50, 120, 220, 0.6);
+  filter: drop-shadow(0 0 16px rgba(50, 120, 220, 0.6));
   border: 1px solid rgba(100, 170, 255, 0.5);
 }
 .tile-16 {
   background: linear-gradient(135deg, #5a5a3a, #aaaa6a);
-  box-shadow: 0 0 18px rgba(200, 200, 100, 0.6);
+  filter: drop-shadow(0 0 18px rgba(200, 200, 100, 0.6));
   border: 1px solid rgba(230, 230, 150, 0.5);
 }
 .tile-32 {
   background: linear-gradient(135deg, #6a2a2a, #cc4444);
-  box-shadow: 0 0 20px rgba(220, 80, 80, 0.7);
+  filter: drop-shadow(0 0 20px rgba(220, 80, 80, 0.7));
   border: 1px solid rgba(255, 120, 120, 0.5);
 }
 .tile-64 {
   background: linear-gradient(135deg, #5a4a3a, #8a7a5a);
-  box-shadow: 0 0 20px rgba(180, 150, 100, 0.6);
+  filter: drop-shadow(0 0 20px rgba(180, 150, 100, 0.6));
   border: 1px solid rgba(210, 180, 130, 0.5);
 }
 .tile-128 {
   background: linear-gradient(135deg, #7a5a1a, #ddaa33);
-  box-shadow: 0 0 22px rgba(240, 180, 50, 0.7);
+  filter: drop-shadow(0 0 22px rgba(240, 180, 50, 0.7));
   border: 1px solid rgba(255, 210, 100, 0.6);
 }
 .tile-256 {
   background: linear-gradient(135deg, #1a4a6a, #2a7a9a);
-  box-shadow: 0 0 24px rgba(50, 160, 200, 0.7);
+  filter: drop-shadow(0 0 24px rgba(50, 160, 200, 0.7));
   border: 1px solid rgba(100, 200, 240, 0.6);
 }
 .tile-512 {
   background: linear-gradient(135deg, #6a2a1a, #cc5533);
-  box-shadow: 0 0 26px rgba(220, 100, 60, 0.8);
+  filter: drop-shadow(0 0 26px rgba(220, 100, 60, 0.8));
   border: 1px solid rgba(255, 140, 100, 0.6);
 }
 .tile-1024 {
   background: linear-gradient(135deg, #7a4a1a, #ee8833);
-  box-shadow: 0 0 28px rgba(240, 150, 60, 0.8);
+  filter: drop-shadow(0 0 28px rgba(240, 150, 60, 0.8));
   border: 1px solid rgba(255, 180, 100, 0.6);
 }
 .tile-2048 {
   background: linear-gradient(135deg, #8a7a2a, #ffdd44);
-  box-shadow: 0 0 32px rgba(255, 220, 50, 0.9), 0 0 60px rgba(255, 200, 30, 0.4);
+  filter: drop-shadow(0 0 32px rgba(255, 220, 50, 0.9)) drop-shadow(0 0 60px rgba(255, 200, 30, 0.4));
   border: 1px solid rgba(255, 240, 150, 0.7);
 }
 .tile-4096 {
   background: linear-gradient(135deg, #aa3a1a, #ff6622, #ffaa00);
-  box-shadow: 0 0 40px rgba(255, 120, 30, 1), 0 0 80px rgba(255, 80, 0, 0.6);
+  filter: drop-shadow(0 0 40px rgba(255, 120, 30, 1)) drop-shadow(0 0 80px rgba(255, 80, 0, 0.6));
   border: 1px solid rgba(255, 180, 80, 0.8);
   animation: solar-pulse 1.5s ease-in-out infinite;
 }
 
 @keyframes solar-pulse {
-  0%, 100% { box-shadow: 0 0 40px rgba(255, 120, 30, 1), 0 0 80px rgba(255, 80, 0, 0.6); }
-  50% { box-shadow: 0 0 60px rgba(255, 150, 50, 1), 0 0 120px rgba(255, 100, 20, 0.8); }
+  0%, 100% { filter: drop-shadow(0 0 40px rgba(255, 120, 30, 1)) drop-shadow(0 0 80px rgba(255, 80, 0, 0.6)); }
+  50% { filter: drop-shadow(0 0 60px rgba(255, 150, 50, 1)) drop-shadow(0 0 120px rgba(255, 100, 20, 0.8)); }
 }
 
 /* Celestial emoji size */

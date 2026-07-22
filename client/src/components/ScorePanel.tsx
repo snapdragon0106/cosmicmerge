@@ -14,21 +14,18 @@ interface StatCardProps {
   label: string;
   value: number;
   accent?: boolean;
+  hero?: boolean;
 }
 
-function StatCard({ label, value, accent }: StatCardProps) {
+function StatCard({ label, value, accent, hero }: StatCardProps) {
   return (
     <div
+      className="score-panel"
       style={{
-        background: "rgba(12, 8, 35, 0.75)",
-        backdropFilter: "blur(20px)",
-        border: "1px solid rgba(140, 80, 255, 0.28)",
-        borderRadius: "0.875rem",
-        boxShadow: "0 0 16px rgba(100, 50, 200, 0.18)",
-        padding: "0.5rem 0.875rem",
+        padding: hero ? "0.625rem 1rem" : "0.5rem 0.875rem",
         minWidth: 80,
         textAlign: "center",
-        flex: 1,
+        flex: hero ? 1.3 : 1,
       }}
     >
       <div
@@ -45,10 +42,12 @@ function StatCard({ label, value, accent }: StatCardProps) {
         {label}
       </div>
       <div
+        className={hero ? "cosmic-display" : undefined}
         style={{
-          fontFamily: "'Orbitron', sans-serif",
-          fontWeight: 700,
-          fontSize: "1.05rem",
+          fontFamily: hero ? undefined : "'Orbitron', sans-serif",
+          fontWeight: hero ? undefined : 700,
+          fontSize: hero ? "1.7rem" : "1.05rem",
+          fontVariantNumeric: "tabular-nums",
           color: accent ? "#e8c840" : "rgba(230, 220, 255, 0.95)",
           textShadow: accent
             ? "0 0 10px rgba(232, 200, 64, 0.7)"
@@ -65,7 +64,7 @@ function StatCard({ label, value, accent }: StatCardProps) {
 export default function ScorePanel({ score, bestScore, moveCount }: ScorePanelProps) {
   return (
     <div style={{ display: "flex", gap: "0.5rem", width: "100%" }}>
-      <StatCard label="スコア" value={score} accent />
+      <StatCard label="スコア" value={score} accent hero />
       <StatCard label="ベスト" value={bestScore} />
       <StatCard label="手数" value={moveCount} />
     </div>

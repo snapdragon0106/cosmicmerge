@@ -43,9 +43,9 @@ export default function BotPanel({
       style={{
         width: "100%",
         background: botActive
-          ? "rgba(10, 30, 20, 0.78)"
-          : "rgba(8, 5, 22, 0.7)",
-        border: `1px solid ${botActive ? "rgba(50, 220, 120, 0.45)" : "rgba(100, 70, 200, 0.3)"}`,
+          ? "rgba(10, 30, 20, 0.45)"
+          : "rgba(8, 5, 22, 0.4)",
+        border: `1px solid ${botActive ? "rgba(50, 220, 120, 0.5)" : "rgba(100, 70, 200, 0.4)"}`,
         borderRadius: "1rem",
         padding: "0.75rem 0.875rem",
         boxShadow: botActive

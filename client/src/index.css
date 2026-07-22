@@ -153,20 +153,23 @@
   --dur-standard: 300ms;
   --dur-emphasis: 440ms;
 
-  --glass-border: rgba(180, 150, 255, 0.28);
-  --glass-hi: rgba(255, 255, 255, 0.16);
-  --glass-lo: rgba(0, 0, 0, 0.28);
-  --glass-shadow: 0 1px 1px rgba(10, 5, 30, 0.3), 0 12px 34px rgba(50, 10, 100, 0.35);
-  --glass-shadow-hover: 0 2px 4px rgba(10, 5, 30, 0.35), 0 22px 50px rgba(70, 15, 140, 0.45);
+  --glass-border: rgba(190, 170, 255, 0.4);
+  --glass-hi: rgba(255, 255, 255, 0.3);
+  --glass-lo: rgba(0, 0, 0, 0.32);
+  --glass-shadow: 0 1px 1px rgba(10, 5, 30, 0.3), 0 12px 34px rgba(50, 10, 100, 0.4);
+  --glass-shadow-hover: 0 2px 4px rgba(10, 5, 30, 0.35), 0 22px 50px rgba(70, 15, 140, 0.5);
+  /* Oversized + animated so the iridescence visibly drifts across the glass,
+     like light catching a shifting oil-slick/soap-film surface. */
   --glass-sheen: linear-gradient(
-    135deg,
-    rgba(120, 200, 255, 0.16) 0%,
-    rgba(180, 110, 255, 0.15) 22%,
-    rgba(255, 255, 255, 0.08) 40%,
-    transparent 55%,
-    transparent 70%,
-    rgba(255, 140, 220, 0.1) 85%,
-    rgba(255, 210, 110, 0.13) 100%
+    120deg,
+    rgba(110, 220, 255, 0.5) 0%,
+    rgba(190, 120, 255, 0.46) 16%,
+    rgba(255, 255, 255, 0.22) 32%,
+    transparent 46%,
+    transparent 56%,
+    rgba(255, 130, 220, 0.4) 72%,
+    rgba(255, 210, 110, 0.44) 88%,
+    rgba(110, 220, 255, 0.4) 100%
   );
 }
 
@@ -174,9 +177,9 @@
 .cosmic-glass {
   position: relative;
   overflow: hidden;
-  background: rgba(16, 10, 38, 0.58);
-  backdrop-filter: blur(20px) saturate(1.9);
-  -webkit-backdrop-filter: blur(20px) saturate(1.9);
+  background: rgba(16, 10, 38, 0.4);
+  backdrop-filter: blur(32px) saturate(2.4);
+  -webkit-backdrop-filter: blur(32px) saturate(2.4);
   border: 1px solid var(--glass-border);
   border-radius: 1rem;
   box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), var(--glass-shadow);
@@ -190,10 +193,27 @@
 .win-overlay::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -30%;
   pointer-events: none;
   background: var(--glass-sheen);
+  background-size: 260% 260%;
   mix-blend-mode: screen;
+  animation: cosmic-sheen-drift 9s ease-in-out infinite;
+}
+
+@keyframes cosmic-sheen-drift {
+  0%, 100% { background-position: 15% 20%; }
+  50% { background-position: 85% 70%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cosmic-glass::before,
+  .game-board::before,
+  .score-panel::before,
+  .game-over-overlay::before,
+  .win-overlay::before {
+    animation: none;
+  }
 }
 
 .cosmic-glass-interactive {
@@ -328,10 +348,10 @@
 .game-board {
   position: relative;
   overflow: hidden;
-  background: oklch(0.12 0.06 270 / 0.7);
-  backdrop-filter: blur(20px) saturate(1.9);
-  -webkit-backdrop-filter: blur(20px) saturate(1.9);
-  border: 1px solid oklch(0.6 0.15 285 / 0.3);
+  background: oklch(0.12 0.06 270 / 0.42);
+  backdrop-filter: blur(32px) saturate(2.4);
+  -webkit-backdrop-filter: blur(32px) saturate(2.4);
+  border: 1px solid oklch(0.6 0.15 285 / 0.4);
   border-radius: 1.25rem;
   padding: 0.75rem;
   box-shadow:
@@ -377,10 +397,12 @@
   pointer-events: none;
   background: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    transparent 35%,
-    transparent 65%,
-    rgba(255, 255, 255, 0.1) 100%
+    rgba(140, 220, 255, 0.35) 0%,
+    rgba(255, 255, 255, 0.32) 20%,
+    transparent 40%,
+    transparent 62%,
+    rgba(255, 150, 220, 0.28) 82%,
+    rgba(255, 220, 130, 0.3) 100%
   );
   mix-blend-mode: screen;
 }
@@ -389,10 +411,10 @@
 .score-panel {
   position: relative;
   overflow: hidden;
-  background: oklch(0.12 0.06 270 / 0.7);
-  backdrop-filter: blur(20px) saturate(1.9);
-  -webkit-backdrop-filter: blur(20px) saturate(1.9);
-  border: 1px solid oklch(0.6 0.15 285 / 0.3);
+  background: oklch(0.12 0.06 270 / 0.38);
+  backdrop-filter: blur(32px) saturate(2.4);
+  -webkit-backdrop-filter: blur(32px) saturate(2.4);
+  border: 1px solid oklch(0.6 0.15 285 / 0.4);
   border-radius: 1rem;
   box-shadow:
     inset 0 1px 0 var(--glass-hi),
@@ -467,11 +489,11 @@
 .game-over-overlay {
   position: relative;
   overflow: hidden;
-  background: oklch(0.04 0.03 265 / 0.85);
-  backdrop-filter: blur(20px) saturate(1.9);
-  -webkit-backdrop-filter: blur(20px) saturate(1.9);
+  background: oklch(0.04 0.03 265 / 0.68);
+  backdrop-filter: blur(32px) saturate(2.4);
+  -webkit-backdrop-filter: blur(32px) saturate(2.4);
   border-radius: 1.25rem;
-  border: 1px solid oklch(0.65 0.25 25 / 0.5);
+  border: 1px solid oklch(0.65 0.25 25 / 0.55);
   box-shadow:
     inset 0 1px 0 var(--glass-hi),
     inset 0 -1px 0 var(--glass-lo),
@@ -482,11 +504,11 @@
 .win-overlay {
   position: relative;
   overflow: hidden;
-  background: oklch(0.04 0.03 265 / 0.85);
-  backdrop-filter: blur(20px) saturate(1.9);
-  -webkit-backdrop-filter: blur(20px) saturate(1.9);
+  background: oklch(0.04 0.03 265 / 0.68);
+  backdrop-filter: blur(32px) saturate(2.4);
+  -webkit-backdrop-filter: blur(32px) saturate(2.4);
   border-radius: 1.25rem;
-  border: 1px solid oklch(0.75 0.2 80 / 0.5);
+  border: 1px solid oklch(0.75 0.2 80 / 0.55);
   box-shadow:
     inset 0 1px 0 var(--glass-hi),
     inset 0 -1px 0 var(--glass-lo),

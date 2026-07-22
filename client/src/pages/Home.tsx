@@ -307,11 +307,12 @@ export default function Home() {
         {/* ===== CELESTIAL GUIDE ===== */}
         {showGuide && (
           <div
+            className="cosmic-glass"
             style={{
               width: "100%",
-              background: "rgba(8,5,22,0.72)",
-              backdropFilter: "blur(20px) saturate(1.9)",
-              border: "1px solid rgba(140,80,255,0.3)",
+              background: "rgba(8,5,22,0.42)",
+              backdropFilter: "blur(32px) saturate(2.4)",
+              border: "1px solid rgba(140,80,255,0.4)",
               borderRadius: "1rem",
               padding: "0.875rem",
               boxShadow:
@@ -335,11 +336,12 @@ export default function Home() {
 
         {/* ===== HOW TO PLAY ===== */}
         <div
+          className="cosmic-glass"
           style={{
             width: "100%",
-            background: "rgba(8,5,22,0.6)",
-            backdropFilter: "blur(12px) saturate(1.8)",
-            border: "1px solid rgba(100,70,180,0.2)",
+            background: "rgba(8,5,22,0.35)",
+            backdropFilter: "blur(24px) saturate(2.2)",
+            border: "1px solid rgba(100,70,180,0.3)",
             borderRadius: "0.875rem",
             padding: "0.75rem 1rem",
             boxShadow: "inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo)",

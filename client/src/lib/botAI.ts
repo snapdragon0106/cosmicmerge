@@ -162,13 +162,22 @@ function cornerBonus(g: Grid): number {
   return corners.includes(max) ? Math.log2(max) * 2 : 0;
 }
 
+// Large-but-finite penalty for a dead (unwinnable) board.
+// Must stay finite: a raw -Infinity here would poison the chance-node
+// weighted average in expectimax (total += prob * -Infinity => -Infinity),
+// making an entire move look infinitely bad just because ONE unlikely
+// random-tile placement leads to a dead end deep in the lookahead — even
+// when the move is actually safe. That bug made getBotMove() return null
+// (bot freezes, never dispatches a move) despite legal moves existing.
+const DEAD_END_PENALTY = -1e9;
+
 function evaluate(g: Grid): number {
   const empty = emptyCells(g);
   if (empty === 0) {
     // Check if any move is possible
     const dirs: Direction[] = ["up", "down", "left", "right"];
     const anyMoved = dirs.some((d) => applyMove(g, d).moved);
-    if (!anyMoved) return -Infinity;
+    if (!anyMoved) return DEAD_END_PENALTY;
   }
   return (
     270 * empty +

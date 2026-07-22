@@ -1,0 +1,406 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Cosmic custom fonts */
+  --font-orbitron: 'Orbitron', sans-serif;
+  --font-rajdhani: 'Rajdhani', sans-serif;
+  --font-exo: 'Exo 2', sans-serif;
+}
+
+:root {
+  --radius: 0.75rem;
+  --primary: oklch(0.65 0.25 285);
+  --primary-foreground: oklch(0.98 0 0);
+  --background: oklch(0.08 0.04 265);
+  --foreground: oklch(0.92 0.02 265);
+  --card: oklch(0.12 0.05 265);
+  --card-foreground: oklch(0.92 0.02 265);
+  --popover: oklch(0.12 0.05 265);
+  --popover-foreground: oklch(0.92 0.02 265);
+  --secondary: oklch(0.18 0.06 265);
+  --secondary-foreground: oklch(0.85 0.02 265);
+  --muted: oklch(0.15 0.04 265);
+  --muted-foreground: oklch(0.6 0.04 265);
+  --accent: oklch(0.45 0.25 285);
+  --accent-foreground: oklch(0.98 0 0);
+  --destructive: oklch(0.65 0.22 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 10%);
+  --ring: oklch(0.65 0.25 285);
+  --sidebar: oklch(0.10 0.04 265);
+  --sidebar-foreground: oklch(0.92 0.02 265);
+  --sidebar-primary: oklch(0.65 0.25 285);
+  --sidebar-primary-foreground: oklch(0.98 0 0);
+  --sidebar-accent: oklch(0.18 0.06 265);
+  --sidebar-accent-foreground: oklch(0.92 0.02 265);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.65 0.25 285);
+  --chart-1: oklch(0.65 0.25 285);
+  --chart-2: oklch(0.7 0.2 200);
+  --chart-3: oklch(0.75 0.18 150);
+  --chart-4: oklch(0.72 0.22 50);
+  --chart-5: oklch(0.68 0.24 25);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    box-sizing: border-box;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Exo 2', sans-serif;
+    overflow: hidden;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [type="button"]:not(:disabled),
+  [type="submit"]:not(:disabled),
+  [type="reset"]:not(:disabled),
+  a[href],
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    @apply cursor-pointer;
+  }
+}
+
+@layer components {
+  .container {
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .flex {
+    min-height: 0;
+    min-width: 0;
+  }
+
+  @media (min-width: 640px) {
+    .container {
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .container {
+      padding-left: 2rem;
+      padding-right: 2rem;
+      max-width: 1280px;
+    }
+  }
+}
+
+/* ==============================
+   COSMIC GAME STYLES
+   ============================== */
+
+/* Starfield background */
+.starfield {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 20% 50%, oklch(0.12 0.08 280) 0%, oklch(0.06 0.04 265) 50%, oklch(0.04 0.02 260) 100%);
+  overflow: hidden;
+  z-index: 0;
+}
+
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: white;
+  animation: twinkle var(--duration, 3s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: var(--min-opacity, 0.2); transform: scale(1); }
+  50% { opacity: var(--max-opacity, 1); transform: scale(1.3); }
+}
+
+.shooting-star {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: white;
+  border-radius: 50%;
+  animation: shoot var(--shoot-duration, 2s) linear forwards;
+}
+
+.shooting-star::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 80px;
+  height: 1px;
+  background: linear-gradient(to left, white, transparent);
+  transform: translateY(-50%);
+}
+
+@keyframes shoot {
+  0% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(300px, 150px); opacity: 0; }
+}
+
+/* Nebula glow layers */
+.nebula {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.15;
+  animation: nebula-pulse 8s ease-in-out infinite;
+}
+
+@keyframes nebula-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.12; }
+  50% { transform: scale(1.1); opacity: 0.2; }
+}
+
+/* Game board */
+.game-board {
+  background: oklch(0.12 0.06 270 / 0.7);
+  backdrop-filter: blur(20px);
+  border: 1px solid oklch(0.6 0.15 285 / 0.3);
+  border-radius: 1.25rem;
+  padding: 0.75rem;
+  box-shadow:
+    0 0 40px oklch(0.45 0.25 285 / 0.3),
+    0 0 80px oklch(0.45 0.25 285 / 0.1),
+    inset 0 1px 0 oklch(1 0 0 / 0.1);
+}
+
+/* Grid cell */
+.grid-cell {
+  background: oklch(0.08 0.04 265 / 0.6);
+  border-radius: 0.75rem;
+  border: 1px solid oklch(1 0 0 / 0.05);
+}
+
+/* Tile base — framer-motion handles all movement/scale animations */
+.tile {
+  border-radius: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 700;
+  user-select: none;
+  position: absolute;
+  /* No CSS transition — framer-motion drives transform via GPU */
+  will-change: transform;
+}
+
+/* Score panel */
+.score-panel {
+  background: oklch(0.12 0.06 270 / 0.7);
+  backdrop-filter: blur(20px);
+  border: 1px solid oklch(0.6 0.15 285 / 0.3);
+  border-radius: 1rem;
+  box-shadow: 0 0 20px oklch(0.45 0.25 285 / 0.2);
+}
+
+/* HUD text */
+.hud-label {
+  font-family: 'Exo 2', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: oklch(0.6 0.12 285);
+}
+
+.hud-value {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 700;
+  color: oklch(0.95 0.05 285);
+  text-shadow: 0 0 10px oklch(0.65 0.25 285 / 0.8);
+}
+
+/* Button cosmic style */
+.btn-cosmic {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, oklch(0.45 0.25 285), oklch(0.55 0.22 310));
+  border: 1px solid oklch(0.65 0.25 285 / 0.5);
+  border-radius: 0.625rem;
+  color: white;
+  padding: 0.5rem 1.25rem;
+  cursor: pointer;
+  transition: all 0.15s ease-out;
+  box-shadow: 0 0 15px oklch(0.45 0.25 285 / 0.4);
+}
+
+.btn-cosmic:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 25px oklch(0.45 0.25 285 / 0.6);
+  background: linear-gradient(135deg, oklch(0.5 0.25 285), oklch(0.6 0.22 310));
+}
+
+.btn-cosmic:active {
+  transform: scale(0.97) translateY(0);
+}
+
+/* Particle burst */
+.particle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: particle-fly var(--duration, 0.6s) ease-out forwards;
+}
+
+@keyframes particle-fly {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--tx, 0), var(--ty, 0)) scale(0); opacity: 0; }
+}
+
+/* Game over overlay */
+.game-over-overlay {
+  background: oklch(0.04 0.03 265 / 0.85);
+  backdrop-filter: blur(10px);
+  border-radius: 1.25rem;
+  border: 1px solid oklch(0.65 0.25 25 / 0.5);
+  box-shadow: 0 0 40px oklch(0.65 0.25 25 / 0.3);
+}
+
+/* Win overlay */
+.win-overlay {
+  background: oklch(0.04 0.03 265 / 0.85);
+  backdrop-filter: blur(10px);
+  border-radius: 1.25rem;
+  border: 1px solid oklch(0.75 0.2 80 / 0.5);
+  box-shadow: 0 0 40px oklch(0.75 0.2 80 / 0.3);
+}
+
+/* Tile color themes */
+.tile-2 {
+  background: linear-gradient(135deg, #4a4a5a, #6a6a7a);
+  box-shadow: 0 0 12px rgba(150, 150, 180, 0.4);
+  border: 1px solid rgba(180, 180, 200, 0.3);
+}
+.tile-4 {
+  background: linear-gradient(135deg, #3a4a6a, #5a7aaa);
+  box-shadow: 0 0 14px rgba(100, 150, 220, 0.5);
+  border: 1px solid rgba(150, 190, 255, 0.4);
+}
+.tile-8 {
+  background: linear-gradient(135deg, #1a3a6a, #2a6aaa);
+  box-shadow: 0 0 16px rgba(50, 120, 220, 0.6);
+  border: 1px solid rgba(100, 170, 255, 0.5);
+}
+.tile-16 {
+  background: linear-gradient(135deg, #5a5a3a, #aaaa6a);
+  box-shadow: 0 0 18px rgba(200, 200, 100, 0.6);
+  border: 1px solid rgba(230, 230, 150, 0.5);
+}
+.tile-32 {
+  background: linear-gradient(135deg, #6a2a2a, #cc4444);
+  box-shadow: 0 0 20px rgba(220, 80, 80, 0.7);
+  border: 1px solid rgba(255, 120, 120, 0.5);
+}
+.tile-64 {
+  background: linear-gradient(135deg, #5a4a3a, #8a7a5a);
+  box-shadow: 0 0 20px rgba(180, 150, 100, 0.6);
+  border: 1px solid rgba(210, 180, 130, 0.5);
+}
+.tile-128 {
+  background: linear-gradient(135deg, #7a5a1a, #ddaa33);
+  box-shadow: 0 0 22px rgba(240, 180, 50, 0.7);
+  border: 1px solid rgba(255, 210, 100, 0.6);
+}
+.tile-256 {
+  background: linear-gradient(135deg, #1a4a6a, #2a7a9a);
+  box-shadow: 0 0 24px rgba(50, 160, 200, 0.7);
+  border: 1px solid rgba(100, 200, 240, 0.6);
+}
+.tile-512 {
+  background: linear-gradient(135deg, #6a2a1a, #cc5533);
+  box-shadow: 0 0 26px rgba(220, 100, 60, 0.8);
+  border: 1px solid rgba(255, 140, 100, 0.6);
+}
+.tile-1024 {
+  background: linear-gradient(135deg, #7a4a1a, #ee8833);
+  box-shadow: 0 0 28px rgba(240, 150, 60, 0.8);
+  border: 1px solid rgba(255, 180, 100, 0.6);
+}
+.tile-2048 {
+  background: linear-gradient(135deg, #8a7a2a, #ffdd44);
+  box-shadow: 0 0 32px rgba(255, 220, 50, 0.9), 0 0 60px rgba(255, 200, 30, 0.4);
+  border: 1px solid rgba(255, 240, 150, 0.7);
+}
+.tile-4096 {
+  background: linear-gradient(135deg, #aa3a1a, #ff6622, #ffaa00);
+  box-shadow: 0 0 40px rgba(255, 120, 30, 1), 0 0 80px rgba(255, 80, 0, 0.6);
+  border: 1px solid rgba(255, 180, 80, 0.8);
+  animation: solar-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes solar-pulse {
+  0%, 100% { box-shadow: 0 0 40px rgba(255, 120, 30, 1), 0 0 80px rgba(255, 80, 0, 0.6); }
+  50% { box-shadow: 0 0 60px rgba(255, 150, 50, 1), 0 0 120px rgba(255, 100, 20, 0.8); }
+}
+
+/* Celestial emoji size */
+.tile-emoji {
+  line-height: 1;
+  filter: drop-shadow(0 0 4px rgba(255,255,255,0.4));
+}
+
+/* Responsive tile sizing */
+@media (max-width: 400px) {
+  .tile-emoji { font-size: 1.4rem; }
+}
+
+/* Scrollbar hide */
+::-webkit-scrollbar { display: none; }
+* { scrollbar-width: none; }

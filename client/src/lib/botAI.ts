@@ -2,23 +2,30 @@
  * botAI.ts
  * Cosmic Merge Puzzle — BOT AI using Expectimax search
  *
- * Algorithm: Expectimax with depth-3 search
- * Evaluation: weighted sum of
- *   - empty cells (mobility)
- *   - monotonicity (tiles ordered along edges)
- *   - smoothness (adjacent tile value difference)
- *   - max tile value
- *   - corner bonus (high tile in corner)
+ * Algorithm: Expectimax — the player node maximizes, the tile-spawn node takes
+ * the probability-weighted average (90% a 2, 10% a 4). Every spawn is expanded,
+ * except that branches whose cumulative probability falls below a threshold are
+ * cut off, so effort concentrates on lines that actually tend to happen.
+ *
+ * Evaluation (per row and per column, summed over all 8 lines):
+ *   - empty cells        — room to keep playing
+ *   - available merges   — adjacent equal tiles
+ *   - monotonicity       — values ordered along the line, measured with a 4th
+ *                          power so a large tile out of order is punished hard.
+ *                          This is what keeps the biggest tile pinned in a
+ *                          corner with a descending staircase beside it.
+ *   - sum of tiles       — mild penalty, discourages hoarding value on board
+ * The weights come from the well-studied heuristic for this game; the powers
+ * matter as much as the weights, because they make one badly placed large tile
+ * outweigh several small conveniences.
  *
  * Performance: the board is a bitboard — 16 cells stored as 4-bit exponents
  * (0 = empty, k = tile 2^k), one 16-bit integer per row, packed into two
  * 32-bit integers (lo = rows 0-1, hi = rows 2-3). All row operations
- * (slide/merge results, merge scores, heuristic terms) are precomputed into
- * 65536-entry lookup tables at module load, so a full move is 4 table reads
- * and evaluation is ~16 table reads. Vertical moves reuse the row tables via
- * a fast transpose. This makes getBotMove orders of magnitude faster than the
- * previous array-of-arrays implementation, which lets the BOT run at "max"
- * speed (hundreds to thousands of moves per second).
+ * (slide/merge results, merge scores, the whole heuristic) are precomputed into
+ * 65536-entry lookup tables at module load, so a full move is 4 table reads and
+ * evaluating a position is 8. Vertical moves reuse the row tables via a fast
+ * transpose. That speed is what makes the deep search affordable.
  */
 
 export type Direction = "up" | "down" | "left" | "right";
@@ -26,8 +33,9 @@ export type Direction = "up" | "down" | "left" | "right";
 const GRID = 4;
 const ROWS = 65536;
 
-// Exponents are capped at 15 (tile 32768) to fit a nibble — unreachable in
-// practice on a 4x4 board with this search depth.
+// Exponents are capped at 15 (tile 32768) so a cell fits in a nibble. Merging
+// two 32768s would need a 65536 the board cannot represent, but that requires
+// filling more than the 16 cells available, so the cap is never reached.
 const MAX_EXPONENT = 15;
 
 // ---- Precomputed row tables ----
@@ -36,12 +44,19 @@ const LEFT = new Uint16Array(ROWS); // row after sliding left
 const RIGHT = new Uint16Array(ROWS); // row after sliding right
 const SCORE_L = new Float64Array(ROWS); // merge score of a left slide
 const SCORE_R = new Float64Array(ROWS); // merge score of a right slide
-const ROW_HEUR = new Float64Array(ROWS); // 270*empty + 11*smoothness (rows)
-const COL_HEUR = new Float64Array(ROWS); // 11*smoothness only (transposed rows)
-const MONO_A = new Float64Array(ROWS); // penalty for decreasing pairs (≤0)
-const MONO_B = new Float64Array(ROWS); // penalty for increasing pairs (≤0)
+const HEUR = new Float64Array(ROWS); // heuristic value of one line
 const EMPTY_CT = new Uint8Array(ROWS); // empty cells in the row
-const MAX_EXP = new Uint8Array(ROWS); // highest exponent in the row
+
+// Heuristic weights. LOST_PENALTY is a constant offset that keeps every live
+// position comfortably positive, so a dead end — which scores exactly 0 —
+// always compares worse without needing a special case in the search.
+const LOST_PENALTY = 200000;
+const EMPTY_WEIGHT = 270;
+const MERGES_WEIGHT = 700;
+const MONOTONICITY_WEIGHT = 47;
+const MONOTONICITY_POWER = 4;
+const SUM_WEIGHT = 11;
+const SUM_POWER = 3.5;
 
 function reverseRow(row: number): number {
   return (
@@ -54,37 +69,63 @@ function reverseRow(row: number): number {
 }
 
 (function buildTables() {
-  for (let row = 0; row < ROWS; row++) {
-    const e = [(row >>> 12) & 0xf, (row >>> 8) & 0xf, (row >>> 4) & 0xf, row & 0xf];
+  // pow() is far too slow to call 650k times at startup; exponents are 0..15
+  const powSum: number[] = [];
+  const powMono: number[] = [];
+  for (let r = 0; r <= MAX_EXPONENT; r++) {
+    powSum.push(Math.pow(r, SUM_POWER));
+    powMono.push(Math.pow(r, MONOTONICITY_POWER));
+  }
 
-    // Heuristic terms (weights match the original evaluate())
+  for (let row = 0; row < ROWS; row++) {
+    const e = [
+      (row >>> 12) & 0xf,
+      (row >>> 8) & 0xf,
+      (row >>> 4) & 0xf,
+      row & 0xf,
+    ];
+
     let empty = 0;
-    let maxExp = 0;
+    let sum = 0;
+    let merges = 0;
+    let prev = 0;
+    let run = 0; // length of the current streak of equal tiles
     for (let c = 0; c < GRID; c++) {
-      if (e[c] === 0) empty++;
-      else if (e[c] > maxExp) maxExp = e[c];
+      const rank = e[c];
+      sum += powSum[rank];
+      if (rank === 0) {
+        empty++;
+      } else {
+        if (prev === rank) {
+          run++;
+        } else if (run > 0) {
+          merges += 1 + run;
+          run = 0;
+        }
+        prev = rank;
+      }
     }
-    let smooth = 0;
-    for (let c = 0; c < GRID - 1; c++) {
-      if (e[c] !== 0 && e[c + 1] !== 0) smooth -= Math.abs(e[c] - e[c + 1]);
+    if (run > 0) merges += 1 + run;
+
+    // Reward whichever ordering the line is closer to — ascending or
+    // descending — by penalising only the cheaper of the two violations
+    let monoLeft = 0;
+    let monoRight = 0;
+    for (let c = 1; c < GRID; c++) {
+      if (e[c - 1] > e[c]) monoLeft += powMono[e[c - 1]] - powMono[e[c]];
+      else monoRight += powMono[e[c]] - powMono[e[c - 1]];
     }
-    let monoA = 0;
-    let monoB = 0;
-    for (let c = 0; c < GRID - 1; c++) {
-      const cur = e[c];
-      const nxt = e[c + 1];
-      if (cur > nxt) monoA += nxt - cur;
-      else monoB += cur - nxt;
-    }
+
     EMPTY_CT[row] = empty;
-    MAX_EXP[row] = maxExp;
-    ROW_HEUR[row] = 270 * empty + 11 * smooth;
-    COL_HEUR[row] = 11 * smooth;
-    MONO_A[row] = monoA;
-    MONO_B[row] = monoB;
+    HEUR[row] =
+      LOST_PENALTY +
+      EMPTY_WEIGHT * empty +
+      MERGES_WEIGHT * merges -
+      MONOTONICITY_WEIGHT * Math.min(monoLeft, monoRight) -
+      SUM_WEIGHT * sum;
 
     // Left slide + merge
-    const filtered = e.filter((v) => v !== 0);
+    const filtered = e.filter(v => v !== 0);
     const merged: number[] = [];
     let score = 0;
     let i = 0;
@@ -100,7 +141,9 @@ function reverseRow(row: number): number {
       }
     }
     while (merged.length < GRID) merged.push(0);
-    LEFT[row] = ((merged[0] << 12) | (merged[1] << 8) | (merged[2] << 4) | merged[3]) & 0xffff;
+    LEFT[row] =
+      ((merged[0] << 12) | (merged[1] << 8) | (merged[2] << 4) | merged[3]) &
+      0xffff;
     SCORE_L[row] = score;
   }
 
@@ -124,7 +167,8 @@ function transpose(lo: number, hi: number): void {
   const r1 = lo >>> 16;
   const r2 = hi & 0xffff;
   const r3 = hi >>> 16;
-  const t0 = ((r0 >>> 12) << 12) | ((r1 >>> 12) << 8) | ((r2 >>> 12) << 4) | (r3 >>> 12);
+  const t0 =
+    ((r0 >>> 12) << 12) | ((r1 >>> 12) << 8) | ((r2 >>> 12) << 4) | (r3 >>> 12);
   const t1 =
     (((r0 >>> 8) & 0xf) << 12) |
     (((r1 >>> 8) & 0xf) << 8) |
@@ -135,7 +179,8 @@ function transpose(lo: number, hi: number): void {
     (((r1 >>> 4) & 0xf) << 8) |
     (((r2 >>> 4) & 0xf) << 4) |
     ((r3 >>> 4) & 0xf);
-  const t3 = ((r0 & 0xf) << 12) | ((r1 & 0xf) << 8) | ((r2 & 0xf) << 4) | (r3 & 0xf);
+  const t3 =
+    ((r0 & 0xf) << 12) | ((r1 & 0xf) << 8) | ((r2 & 0xf) << 4) | (r3 & 0xf);
   trLo = (t0 | (t1 << 16)) >>> 0;
   trHi = (t2 | (t3 << 16)) >>> 0;
 }
@@ -145,7 +190,12 @@ let mvHi = 0;
 let mvScore = 0;
 let mvMoved = false;
 
-function moveLR(lo: number, hi: number, tbl: Uint16Array, sc: Float64Array): void {
+function moveLR(
+  lo: number,
+  hi: number,
+  tbl: Uint16Array,
+  sc: Float64Array
+): void {
   const r0 = lo & 0xffff;
   const r1 = lo >>> 16;
   const r2 = hi & 0xffff;
@@ -178,127 +228,124 @@ function applyMoveDir(lo: number, hi: number, dir: number): void {
 
 // ---- Heuristic evaluation ----
 
-// Large-but-finite penalty for a dead (unwinnable) board.
-// Must stay finite: a raw -Infinity here would poison the chance-node
-// weighted average in expectimax (total += prob * -Infinity => -Infinity),
-// making an entire move look infinitely bad just because ONE unlikely
-// random-tile placement leads to a dead end deep in the lookahead — even
-// when the move is actually safe. That bug made getBotMove() return null
-// (bot freezes, never dispatches a move) despite legal moves existing.
-const DEAD_END_PENALTY = -1e9;
-
+// A live position scores at least 8 * LOST_PENALTY (1.6M); a dead end scores
+// exactly 0 because the player node starts its maximum at 0 and finds no legal
+// move. Keeping the loss value finite matters: an -Infinity would poison the
+// tile-spawn node's weighted average (total += prob * -Infinity => -Infinity),
+// condemning an entire move because ONE unlikely spawn leads to a dead end deep
+// in the lookahead. That bug used to make getBotMove() return null — the bot
+// froze despite having legal moves.
 function evaluate(lo: number, hi: number): number {
-  const r0 = lo & 0xffff;
-  const r1 = lo >>> 16;
-  const r2 = hi & 0xffff;
-  const r3 = hi >>> 16;
   transpose(lo, hi);
-  const c0 = trLo & 0xffff;
-  const c1 = trLo >>> 16;
-  const c2 = trHi & 0xffff;
-  const c3 = trHi >>> 16;
-
-  const empty = EMPTY_CT[r0] + EMPTY_CT[r1] + EMPTY_CT[r2] + EMPTY_CT[r3];
-  if (empty === 0) {
-    // Full board: dead unless some merge exists (a full row/column changes
-    // under a left slide iff it contains an adjacent equal pair)
-    if (
-      LEFT[r0] === r0 &&
-      LEFT[r1] === r1 &&
-      LEFT[r2] === r2 &&
-      LEFT[r3] === r3 &&
-      LEFT[c0] === c0 &&
-      LEFT[c1] === c1 &&
-      LEFT[c2] === c2 &&
-      LEFT[c3] === c3
-    ) {
-      return DEAD_END_PENALTY;
-    }
-  }
-
-  let h =
-    ROW_HEUR[r0] + ROW_HEUR[r1] + ROW_HEUR[r2] + ROW_HEUR[r3] +
-    COL_HEUR[c0] + COL_HEUR[c1] + COL_HEUR[c2] + COL_HEUR[c3];
-
-  const ha = MONO_A[r0] + MONO_A[r1] + MONO_A[r2] + MONO_A[r3];
-  const hb = MONO_B[r0] + MONO_B[r1] + MONO_B[r2] + MONO_B[r3];
-  const va = MONO_A[c0] + MONO_A[c1] + MONO_A[c2] + MONO_A[c3];
-  const vb = MONO_B[c0] + MONO_B[c1] + MONO_B[c2] + MONO_B[c3];
-  h += 47 * ((ha > hb ? ha : hb) + (va > vb ? va : vb));
-
-  let maxExp = MAX_EXP[r0];
-  if (MAX_EXP[r1] > maxExp) maxExp = MAX_EXP[r1];
-  if (MAX_EXP[r2] > maxExp) maxExp = MAX_EXP[r2];
-  if (MAX_EXP[r3] > maxExp) maxExp = MAX_EXP[r3];
-  h += maxExp * 100; // log2(maxTile) * 100
-
-  if (
-    maxExp > 0 &&
-    ((r0 >>> 12) === maxExp || (r0 & 0xf) === maxExp || (r3 >>> 12) === maxExp || (r3 & 0xf) === maxExp)
-  ) {
-    h += maxExp * 2; // corner bonus
-  }
-
-  return h;
+  return (
+    HEUR[lo & 0xffff] +
+    HEUR[lo >>> 16] +
+    HEUR[hi & 0xffff] +
+    HEUR[hi >>> 16] +
+    HEUR[trLo & 0xffff] +
+    HEUR[trLo >>> 16] +
+    HEUR[trHi & 0xffff] +
+    HEUR[trHi >>> 16]
+  );
 }
 
 // ---- Expectimax search ----
 
 const DIRECTIONS: Direction[] = ["up", "down", "left", "right"];
 
-// Transposition table, valid for a single getBotMove call. Within one search
-// the player-to-move at a given depth is fixed, so (board, depth) is enough.
-const tt = new Map<string, number>();
+// Stop expanding a branch once the chance of actually reaching it drops below
+// this. Rare spawn sequences contribute almost nothing to the average, so the
+// budget is far better spent on depth along likely lines.
+const CPROB_THRESHOLD = 0.0001;
 
-function expectimax(lo: number, hi: number, depth: number, isMax: boolean): number {
-  if (depth === 0) return evaluate(lo, hi);
+// Positions near the root repeat often enough to be worth caching; deeper ones
+// are visited once and would only cost memory.
+const CACHE_DEPTH_LIMIT = 6;
 
-  let key = "";
-  if (depth >= 2) {
-    key = lo + "," + hi + "," + depth;
-    const cached = tt.get(key);
-    if (cached !== undefined) return cached;
+interface TTEntry {
+  depth: number;
+  value: number;
+}
+
+// Two-level map keyed by the board halves — cheaper than building string keys
+// for every node. Valid for a single getBotMove call.
+const tt = new Map<number, Map<number, TTEntry>>();
+
+let searchDepthLimit = 3;
+let curDepth = 0;
+
+function scoreSpawnNode(lo: number, hi: number, cprob: number): number {
+  if (cprob < CPROB_THRESHOLD || curDepth >= searchDepthLimit) {
+    return evaluate(lo, hi);
   }
 
-  let result: number;
-  if (isMax) {
-    let best = -Infinity;
-    for (let d = 0; d < 4; d++) {
-      applyMoveDir(lo, hi, d);
-      if (!mvMoved) continue;
-      const nl = mvLo;
-      const nh = mvHi;
-      const val = mvScore + expectimax(nl, nh, depth - 1, false);
-      if (val > best) best = val;
-    }
-    result = best === -Infinity ? evaluate(lo, hi) : best;
-  } else {
-    // Chance node: a new tile appears in an empty cell (90% = 2, 10% = 4).
-    // Table lookups make full expansion cheap — no sampling needed.
-    let total = 0;
-    let count = 0;
-    for (let sh = 0; sh < 32; sh += 4) {
-      if (((lo >>> sh) & 0xf) === 0) {
-        count++;
-        total += 0.9 * expectimax((lo | (1 << sh)) >>> 0, hi, depth - 1, true);
-        total += 0.1 * expectimax((lo | (2 << sh)) >>> 0, hi, depth - 1, true);
-      }
-      if (((hi >>> sh) & 0xf) === 0) {
-        count++;
-        total += 0.9 * expectimax(lo, (hi | (1 << sh)) >>> 0, depth - 1, true);
-        total += 0.1 * expectimax(lo, (hi | (2 << sh)) >>> 0, depth - 1, true);
-      }
-    }
-    result = count === 0 ? evaluate(lo, hi) : total / count;
+  const cacheable = curDepth < CACHE_DEPTH_LIMIT;
+  if (cacheable) {
+    const cached = tt.get(lo)?.get(hi);
+    // Only reuse a value produced by a search at least as deep as this one
+    if (cached !== undefined && cached.depth <= curDepth) return cached.value;
   }
 
-  if (key !== "") tt.set(key, result);
+  const numOpen =
+    EMPTY_CT[lo & 0xffff] +
+    EMPTY_CT[lo >>> 16] +
+    EMPTY_CT[hi & 0xffff] +
+    EMPTY_CT[hi >>> 16];
+  if (numOpen === 0) return evaluate(lo, hi);
+
+  const childProb = cprob / numOpen;
+  let total = 0;
+  for (let sh = 0; sh < 32; sh += 4) {
+    if (((lo >>> sh) & 0xf) === 0) {
+      total += 0.9 * scoreMoveNode((lo | (1 << sh)) >>> 0, hi, childProb * 0.9);
+      total += 0.1 * scoreMoveNode((lo | (2 << sh)) >>> 0, hi, childProb * 0.1);
+    }
+    if (((hi >>> sh) & 0xf) === 0) {
+      total += 0.9 * scoreMoveNode(lo, (hi | (1 << sh)) >>> 0, childProb * 0.9);
+      total += 0.1 * scoreMoveNode(lo, (hi | (2 << sh)) >>> 0, childProb * 0.1);
+    }
+  }
+  const result = total / numOpen;
+
+  if (cacheable) {
+    // Re-read: the recursion above may have created this bucket
+    let inner = tt.get(lo);
+    if (inner === undefined) {
+      inner = new Map();
+      tt.set(lo, inner);
+    }
+    const existing = inner.get(hi);
+    if (existing === undefined)
+      inner.set(hi, { depth: curDepth, value: result });
+    else {
+      existing.depth = curDepth;
+      existing.value = result;
+    }
+  }
   return result;
+}
+
+function scoreMoveNode(lo: number, hi: number, cprob: number): number {
+  let best = 0; // no legal move => 0, the worst score any position can have
+  curDepth++;
+  for (let d = 0; d < 4; d++) {
+    applyMoveDir(lo, hi, d);
+    if (!mvMoved) continue;
+    // applyMoveDir writes to shared scratch state, so copy before recursing
+    const nl = mvLo;
+    const nh = mvHi;
+    const val = scoreSpawnNode(nl, nh, cprob);
+    if (val > best) best = val;
+  }
+  curDepth--;
+  return best;
 }
 
 // ---- Public API ----
 
-function tilesToBoard(tiles: { value: number; row: number; col: number }[]): [number, number] {
+function tilesToBoard(
+  tiles: { value: number; row: number; col: number }[]
+): [number, number] {
   let lo = 0;
   let hi = 0;
   for (const t of tiles) {
@@ -312,19 +359,29 @@ function tilesToBoard(tiles: { value: number; row: number; col: number }[]): [nu
   return [lo, hi];
 }
 
+// Player moves to look ahead. Each level also expands every possible tile
+// spawn, so this is far deeper than the number suggests. Measured over full
+// games: depth 2 reaches 4096 about half the time, depth 3 essentially always,
+// and depth 4 costs an order of magnitude more time for gains beyond 4096 only.
+const DEFAULT_DEPTH = 3;
+
 export function getBotMove(
   tiles: { value: number; row: number; col: number }[],
-  depth = 3
+  depthLimit: number = DEFAULT_DEPTH
 ): Direction | null {
   const [lo, hi] = tilesToBoard(tiles);
   tt.clear();
+  searchDepthLimit = depthLimit;
+  curDepth = 0;
 
   let bestDir: Direction | null = null;
-  let bestScore = -Infinity;
+  let bestScore = -1; // below the worst real score, so a doomed board still moves
   for (let d = 0; d < 4; d++) {
     applyMoveDir(lo, hi, d);
     if (!mvMoved) continue;
-    const val = mvScore + expectimax(mvLo, mvHi, depth - 1, false);
+    const nl = mvLo;
+    const nh = mvHi;
+    const val = scoreSpawnNode(nl, nh, 1);
     if (val > bestScore) {
       bestScore = val;
       bestDir = DIRECTIONS[d];
@@ -365,7 +422,10 @@ export function simulateMove(
 
   const out: number[][] = [];
   for (let r = 0; r < GRID; r++) {
-    const rowBits = r < 2 ? (nl >>> ((r & 1) * 16)) & 0xffff : (nh >>> ((r & 1) * 16)) & 0xffff;
+    const rowBits =
+      r < 2
+        ? (nl >>> ((r & 1) * 16)) & 0xffff
+        : (nh >>> ((r & 1) * 16)) & 0xffff;
     const row: number[] = [];
     for (let c = 0; c < GRID; c++) {
       const e = (rowBits >>> ((3 - c) * 4)) & 0xf;

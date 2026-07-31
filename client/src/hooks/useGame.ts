@@ -13,10 +13,11 @@
  *
  * BOT driving strategy:
  * - slow…turbo: setInterval, one move per tick
- * - max + animations ON: requestAnimationFrame, one move per frame (~60 moves/s)
- * - max + animations OFF: requestAnimationFrame + BOT_BURST — the reducer applies
- *   many moves per action so React renders only once per frame. The burst size
- *   adapts to the measured frame time to fill the frame budget.
+ * - max + animations ON: requestAnimationFrame, one move per frame
+ * - max + animations OFF: requestAnimationFrame + BOT_BURST — the reducer keeps
+ *   applying moves until a time budget runs out, so React renders once per burst
+ *   instead of once per move
+ * At "max" the pace is set by how long the search takes, not by these timers.
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -29,7 +30,7 @@ export interface Tile {
   value: number;
   row: number;
   col: number;
-  prevRow?: number;   // position before the move (for slide animation)
+  prevRow?: number; // position before the move (for slide animation)
   prevCol?: number;
   isNew?: boolean;
   isMerged?: boolean;
@@ -60,7 +61,7 @@ function createTile(row: number, col: number, value: number): Tile {
 }
 
 function getEmptyCells(tiles: Tile[]): { row: number; col: number }[] {
-  const occupied = new Set(tiles.map((t) => `${t.row},${t.col}`));
+  const occupied = new Set(tiles.map(t => `${t.row},${t.col}`));
   const empty: { row: number; col: number }[] = [];
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
@@ -79,7 +80,10 @@ function addRandomTile(tiles: Tile[]): Tile[] {
 }
 
 function initGame(): GameState {
-  const bestScore = parseInt(localStorage.getItem("cosmicBestScore") || "0", 10);
+  const bestScore = parseInt(
+    localStorage.getItem("cosmicBestScore") || "0",
+    10
+  );
   let tiles: Tile[] = [];
   tiles = addRandomTile(tiles);
   tiles = addRandomTile(tiles);
@@ -96,8 +100,10 @@ function initGame(): GameState {
 
 function canMove(tiles: Tile[]): boolean {
   if (getEmptyCells(tiles).length > 0) return true;
-  const grid: number[][] = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(0));
-  tiles.forEach((t) => (grid[t.row][t.col] = t.value));
+  const grid: number[][] = Array.from({ length: GRID_SIZE }, () =>
+    Array(GRID_SIZE).fill(0)
+  );
+  tiles.forEach(t => (grid[t.row][t.col] = t.value));
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
       const v = grid[r][c];
@@ -108,10 +114,15 @@ function canMove(tiles: Tile[]): boolean {
   return false;
 }
 
-function moveTiles(tiles: Tile[], direction: Direction): { tiles: Tile[]; scoreGained: number } {
+function moveTiles(
+  tiles: Tile[],
+  direction: Direction
+): { tiles: Tile[]; scoreGained: number } {
   // Build a grid map: position → tile
-  const grid: (Tile | null)[][] = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
-  tiles.forEach((t) => (grid[t.row][t.col] = t));
+  const grid: (Tile | null)[][] = Array.from({ length: GRID_SIZE }, () =>
+    Array(GRID_SIZE).fill(null)
+  );
+  tiles.forEach(t => (grid[t.row][t.col] = t));
 
   let scoreGained = 0;
   const newTiles: Tile[] = [];
@@ -129,12 +140,15 @@ function moveTiles(tiles: Tile[], direction: Direction): { tiles: Tile[]; scoreG
 
     if (isReverse) line = line.reverse();
 
-    const compacted = line.filter((t) => t !== null) as Tile[];
+    const compacted = line.filter(t => t !== null) as Tile[];
 
     const merged: Tile[] = [];
     let i = 0;
     while (i < compacted.length) {
-      if (i + 1 < compacted.length && compacted[i].value === compacted[i + 1].value) {
+      if (
+        i + 1 < compacted.length &&
+        compacted[i].value === compacted[i + 1].value
+      ) {
         const newValue = compacted[i].value * 2;
         scoreGained += newValue;
         // Keep the id of the first tile (it "absorbs" the second)
@@ -159,12 +173,14 @@ function moveTiles(tiles: Tile[], direction: Direction): { tiles: Tile[]; scoreG
     for (let secondary = 0; secondary < GRID_SIZE; secondary++) {
       const tile = merged[secondary];
       if (tile) {
-        const [r, c] = isHorizontal ? [primary, secondary] : [secondary, primary];
+        const [r, c] = isHorizontal
+          ? [primary, secondary]
+          : [secondary, primary];
         newTiles.push({
           ...tile,
           row: r,
           col: c,
-          prevRow: tile.row,   // original position before move
+          prevRow: tile.row, // original position before move
           prevCol: tile.col,
         });
       }
@@ -176,7 +192,7 @@ function moveTiles(tiles: Tile[], direction: Direction): { tiles: Tile[]; scoreG
 
 function tilesChanged(before: Tile[], after: Tile[]): boolean {
   if (before.length !== after.length) return true;
-  const beforeMap = new Map(before.map((t) => [`${t.row},${t.col}`, t.value]));
+  const beforeMap = new Map(before.map(t => [`${t.row},${t.col}`, t.value]));
   for (const t of after) {
     if (beforeMap.get(`${t.row},${t.col}`) !== t.value) return true;
   }
@@ -194,7 +210,7 @@ function gameReducer(state: GameState, action: GameAction): GameState {
     case "CLEAR_ANIMATIONS": {
       return {
         ...state,
-        tiles: state.tiles.map((t) => ({
+        tiles: state.tiles.map(t => ({
           ...t,
           isNew: false,
           isMerged: false,
@@ -207,7 +223,10 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       if (state.gameOver) return state;
       if (state.won && !state.continueAfterWin) return state;
 
-      const { tiles: movedTiles, scoreGained } = moveTiles(state.tiles, action.direction);
+      const { tiles: movedTiles, scoreGained } = moveTiles(
+        state.tiles,
+        action.direction
+      );
 
       if (!tilesChanged(state.tiles, movedTiles)) return state;
 
@@ -219,7 +238,8 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         localStorage.setItem("cosmicBestScore", String(newBest));
       }
 
-      const hasWon = !state.continueAfterWin && withNew.some((t) => t.value >= 2048);
+      const hasWon =
+        !state.continueAfterWin && withNew.some(t => t.value >= 2048);
       const isGameOver = !canMove(withNew);
 
       return {
@@ -264,7 +284,7 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         score += scoreGained;
         moveCount++;
         changed = true;
-        if (!continueAfterWin && tiles.some((t) => t.value >= 2048)) {
+        if (!continueAfterWin && tiles.some(t => t.value >= 2048)) {
           continueAfterWin = true;
         }
         if (!canMove(tiles)) {
@@ -282,7 +302,7 @@ function gameReducer(state: GameState, action: GameAction): GameState {
 
       // Bursts run with animations off — strip animation metadata so tiles
       // render statically at their final positions.
-      const cleanTiles = tiles.map((t) => ({
+      const cleanTiles = tiles.map(t => ({
         ...t,
         isNew: false,
         isMerged: false,
@@ -322,7 +342,11 @@ export const SLIDE_DURATION_MS = 150;
 
 // Effective slide duration for the current mode. Fast modes shorten the
 // animation so it finishes before the next move lands.
-function effectiveSlideMs(botActive: boolean, speed: BotSpeed, animations: boolean): number {
+function effectiveSlideMs(
+  botActive: boolean,
+  speed: BotSpeed,
+  animations: boolean
+): number {
   if (!animations) return 0;
   if (!botActive) return SLIDE_DURATION_MS;
   const interval = BOT_SPEEDS[speed];
@@ -354,10 +378,13 @@ export function useGame() {
     }, slideMsRef.current + 60); // slight buffer after slide finishes
   }, []);
 
-  const move = useCallback((direction: Direction) => {
-    dispatch({ type: "MOVE", direction });
-    scheduleAnimClear();
-  }, [scheduleAnimClear]);
+  const move = useCallback(
+    (direction: Direction) => {
+      dispatch({ type: "MOVE", direction });
+      scheduleAnimClear();
+    },
+    [scheduleAnimClear]
+  );
 
   const newGame = useCallback(() => {
     dispatch({ type: "NEW_GAME" });
@@ -407,8 +434,11 @@ export function useGame() {
         // One animated move per frame (~60 moves/s)
         botTick();
       } else {
-        // Unlimited: fill ~half the frame budget with moves, render once
-        dispatch({ type: "BOT_BURST", steps: 3000, budgetMs: 8 });
+        // Unlimited: think for a stretch, then render once. The ceiling here is
+        // the search itself, not the renderer, so the budget spans a couple of
+        // frames — trading update smoothness (which this mode has opted out of)
+        // for a larger share of wall time spent deciding moves.
+        dispatch({ type: "BOT_BURST", steps: 3000, budgetMs: 24 });
       }
       schedule();
     };
@@ -435,12 +465,16 @@ export function useGame() {
       setBotMps(0);
       return;
     }
-    mpsSampleRef.current = { count: stateRef.current.moveCount, time: performance.now() };
+    mpsSampleRef.current = {
+      count: stateRef.current.moveCount,
+      time: performance.now(),
+    };
     const id = setInterval(() => {
       const now = performance.now();
       const count = stateRef.current.moveCount;
       const dt = (now - mpsSampleRef.current.time) / 1000;
-      if (dt > 0) setBotMps(Math.round((count - mpsSampleRef.current.count) / dt));
+      if (dt > 0)
+        setBotMps(Math.round((count - mpsSampleRef.current.count) / dt));
       mpsSampleRef.current = { count, time: now };
     }, 500);
     return () => clearInterval(id);
@@ -454,11 +488,11 @@ export function useGame() {
   }, [state.gameOver, botActive]);
 
   const toggleBot = useCallback(() => {
-    setBotActive((v) => !v);
+    setBotActive(v => !v);
   }, []);
 
   const toggleBotAnimations = useCallback(() => {
-    setBotAnimations((v) => !v);
+    setBotAnimations(v => !v);
     // Drop any in-flight animation flags so tiles don't replay stale slides
     dispatch({ type: "CLEAR_ANIMATIONS" });
   }, []);

@@ -14,7 +14,7 @@ type Grid = number[][];
 // ---- Reference implementation (original array-based logic) ----
 
 function slideRow(row: number[]): { row: number[]; score: number } {
-  const filtered = row.filter((v) => v !== 0);
+  const filtered = row.filter(v => v !== 0);
   let score = 0;
   const merged: number[] = [];
   let i = 0;
@@ -33,8 +33,11 @@ function slideRow(row: number[]): { row: number[]; score: number } {
   return { row: merged, score };
 }
 
-function referenceMove(g: Grid, dir: Direction): { grid: Grid; score: number; moved: boolean } {
-  const ng = g.map((row) => [...row]);
+function referenceMove(
+  g: Grid,
+  dir: Direction
+): { grid: Grid; score: number; moved: boolean } {
+  const ng = g.map(row => [...row]);
   let totalScore = 0;
   let moved = false;
 
@@ -58,16 +61,16 @@ function referenceMove(g: Grid, dir: Direction): { grid: Grid; score: number; mo
     }
   } else if (dir === "up") {
     for (let c = 0; c < GRID; c++) {
-      const col = ng.map((row) => row[c]);
+      const col = ng.map(row => row[c]);
       const newCol = processLine(col);
       if (newCol.some((v, i) => v !== col[i])) moved = true;
       for (let r = 0; r < GRID; r++) ng[r][c] = newCol[r];
     }
   } else {
     for (let c = 0; c < GRID; c++) {
-      const col = ng.map((row) => row[c]).reverse();
+      const col = ng.map(row => row[c]).reverse();
       const newCol = processLine(col).reverse();
-      const origCol = ng.map((row) => row[c]);
+      const origCol = ng.map(row => row[c]);
       if (newCol.some((v, i) => v !== origCol[i])) moved = true;
       for (let r = 0; r < GRID; r++) ng[r][c] = newCol[r];
     }
@@ -92,7 +95,11 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function randomGrid(rand: () => number, fillRate: number, maxExp: number): Grid {
+function randomGrid(
+  rand: () => number,
+  fillRate: number,
+  maxExp: number
+): Grid {
   const g: Grid = [];
   for (let r = 0; r < GRID; r++) {
     const row: number[] = [];
@@ -130,23 +137,59 @@ describe("bitboard move engine matches reference implementation", () => {
       for (const dir of DIRECTIONS) {
         const ref = referenceMove(g, dir);
         const fast = simulateMove(g, dir);
-        expect(fast.grid, `grid mismatch dir=${dir} board=${JSON.stringify(g)}`).toEqual(ref.grid);
-        expect(fast.score, `score mismatch dir=${dir} board=${JSON.stringify(g)}`).toBe(ref.score);
-        expect(fast.moved, `moved mismatch dir=${dir} board=${JSON.stringify(g)}`).toBe(ref.moved);
+        expect(
+          fast.grid,
+          `grid mismatch dir=${dir} board=${JSON.stringify(g)}`
+        ).toEqual(ref.grid);
+        expect(
+          fast.score,
+          `score mismatch dir=${dir} board=${JSON.stringify(g)}`
+        ).toBe(ref.score);
+        expect(
+          fast.moved,
+          `moved mismatch dir=${dir} board=${JSON.stringify(g)}`
+        ).toBe(ref.moved);
       }
     }
   });
 
   it("handles classic merge edge cases", () => {
     // [2,2,2,0] merges the leftmost pair only
-    expect(simulateMove([[2, 2, 2, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], "left").grid[0])
-      .toEqual([4, 2, 0, 0]);
+    expect(
+      simulateMove(
+        [
+          [2, 2, 2, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+        ],
+        "left"
+      ).grid[0]
+    ).toEqual([4, 2, 0, 0]);
     // [2,2,2,2] double-merges into [4,4]
-    expect(simulateMove([[2, 2, 2, 2], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], "left").grid[0])
-      .toEqual([4, 4, 0, 0]);
+    expect(
+      simulateMove(
+        [
+          [2, 2, 2, 2],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+        ],
+        "left"
+      ).grid[0]
+    ).toEqual([4, 4, 0, 0]);
     // A merged tile must not merge again in the same move: [4,2,2,0] → [4,4,0,0]
-    expect(simulateMove([[4, 2, 2, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], "left").grid[0])
-      .toEqual([4, 4, 0, 0]);
+    expect(
+      simulateMove(
+        [
+          [4, 2, 2, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+        ],
+        "left"
+      ).grid[0]
+    ).toEqual([4, 4, 0, 0]);
   });
 });
 
@@ -158,7 +201,7 @@ describe("getBotMove", () => {
       const tiles = gridToTiles(g);
       if (tiles.length === 0) continue;
       const dir = getBotMove(tiles);
-      const anyLegal = DIRECTIONS.some((d) => referenceMove(g, d).moved);
+      const anyLegal = DIRECTIONS.some(d => referenceMove(g, d).moved);
       if (!anyLegal) {
         expect(dir).toBeNull();
       } else {
@@ -177,5 +220,66 @@ describe("getBotMove", () => {
       [4, 2, 4, 2],
     ];
     expect(getBotMove(gridToTiles(g))).toBeNull();
+  });
+});
+
+describe("playing strength", () => {
+  // Guards the evaluation function. A regression that breaks the heuristic —
+  // for example one that stops keeping the largest tile in a corner — shows up
+  // here as games ending far short of these tiles, while the move-generation
+  // tests above would still pass. Runs at depth 2 to stay fast; the shipped
+  // default searches deeper and reaches 4096 essentially every game.
+  const SHALLOW_DEPTH = 2;
+
+  function playGame(rand: () => number): {
+    maxTile: number;
+    cornerHeld: boolean;
+  } {
+    const g: Grid = Array.from({ length: GRID }, () => Array(GRID).fill(0));
+    const spawn = () => {
+      const empty: [number, number][] = [];
+      for (let r = 0; r < GRID; r++)
+        for (let c = 0; c < GRID; c++) if (g[r][c] === 0) empty.push([r, c]);
+      if (empty.length === 0) return false;
+      const [r, c] = empty[Math.floor(rand() * empty.length)];
+      g[r][c] = rand() < 0.9 ? 2 : 4;
+      return true;
+    };
+    spawn();
+    spawn();
+
+    for (;;) {
+      const dir = getBotMove(gridToTiles(g), SHALLOW_DEPTH);
+      if (dir === null) break;
+      const moved = referenceMove(g, dir);
+      if (!moved.moved) break;
+      for (let r = 0; r < GRID; r++)
+        for (let c = 0; c < GRID; c++) g[r][c] = moved.grid[r][c];
+      if (!spawn() && !DIRECTIONS.some(d => referenceMove(g, d).moved)) break;
+    }
+
+    let maxTile = 0;
+    for (let r = 0; r < GRID; r++)
+      for (let c = 0; c < GRID; c++) if (g[r][c] > maxTile) maxTile = g[r][c];
+    const corners = [
+      g[0][0],
+      g[0][GRID - 1],
+      g[GRID - 1][0],
+      g[GRID - 1][GRID - 1],
+    ];
+    return { maxTile, cornerHeld: corners.includes(maxTile) };
+  }
+
+  it("reaches large tiles and keeps the biggest one in a corner", () => {
+    const rand = mulberry32(2048);
+    const results = [playGame(rand), playGame(rand), playGame(rand)];
+
+    // Thresholds sit well below observed play (depth 2 reached 1024+ in every
+    // sampled game) so a passing run means the heuristic is intact, not lucky
+    for (const r of results) expect(r.maxTile).toBeGreaterThanOrEqual(256);
+    expect(Math.max(...results.map(r => r.maxTile))).toBeGreaterThanOrEqual(
+      1024
+    );
+    expect(results.filter(r => r.cornerHeld).length).toBeGreaterThanOrEqual(2);
   });
 });

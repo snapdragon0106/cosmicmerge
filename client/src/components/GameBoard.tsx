@@ -15,9 +15,17 @@ interface GameBoardProps {
   tiles: Tile[];
   onMove: (direction: Direction) => void;
   boardSize: number;
+  slideMs: number;
+  animationsEnabled: boolean;
 }
 
-export default function GameBoard({ tiles, onMove, boardSize }: GameBoardProps) {
+export default function GameBoard({
+  tiles,
+  onMove,
+  boardSize,
+  slideMs,
+  animationsEnabled,
+}: GameBoardProps) {
   const tileSize = (boardSize - GAP * (GRID_SIZE + 1)) / GRID_SIZE;
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -97,6 +105,8 @@ export default function GameBoard({ tiles, onMove, boardSize }: GameBoardProps) 
             tile={tile}
             tileSize={tileSize}
             gap={GAP}
+            slideMs={slideMs}
+            animationsEnabled={animationsEnabled}
           />
         ))}
       </div>

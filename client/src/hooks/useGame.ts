@@ -7,7 +7,16 @@
  * - Each tile carries `prevRow`/`prevCol` so GameTile can animate from old → new position
  * - `isMerged` triggers a pop/scale burst after the slide completes
  * - `isNew` triggers a scale-in appear animation
- * - CLEAR_ANIMATIONS fires after slide duration (150ms) to reset flags
+ * - CLEAR_ANIMATIONS fires after slide duration to reset flags
+ * - The effective slide duration shrinks with BOT speed so fast modes stay smooth,
+ *   and animations can be disabled entirely for maximum throughput
+ *
+ * BOT driving strategy:
+ * - slow…turbo: setInterval, one move per tick
+ * - max + animations ON: requestAnimationFrame, one move per frame (~60 moves/s)
+ * - max + animations OFF: requestAnimationFrame + BOT_BURST — the reducer applies
+ *   many moves per action so React renders only once per frame. The burst size
+ *   adapts to the measured frame time to fill the frame budget.
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -38,6 +47,7 @@ export interface GameState {
 
 type GameAction =
   | { type: "MOVE"; direction: Direction }
+  | { type: "BOT_BURST"; steps: number; budgetMs: number }
   | { type: "NEW_GAME" }
   | { type: "CONTINUE" }
   | { type: "CLEAR_ANIMATIONS" };
@@ -222,23 +232,103 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         moveCount: state.moveCount + 1,
       };
     }
+    case "BOT_BURST": {
+      // Max-speed BOT: apply many moves in a single action so React renders
+      // only once per burst (one render per animation frame). The loop is
+      // bounded by a time budget rather than a fixed step count, so it
+      // self-tunes to the machine — and keeps full throughput even when the
+      // page is hidden and wakeups are throttled to ~1/second.
+      if (state.gameOver) return state;
+
+      let tiles = state.tiles;
+      let score = state.score;
+      let moveCount = state.moveCount;
+      let won = state.won;
+      let continueAfterWin = state.continueAfterWin;
+      let gameOver = false;
+      let changed = false;
+
+      const deadline = performance.now() + action.budgetMs;
+      for (let i = 0; i < action.steps; i++) {
+        if (performance.now() >= deadline) break;
+        // The BOT plays through the win screen (same as the interval driver)
+        if (won && !continueAfterWin) {
+          won = false;
+          continueAfterWin = true;
+        }
+        const dir = getBotMove(tiles);
+        if (!dir) break;
+        const { tiles: movedTiles, scoreGained } = moveTiles(tiles, dir);
+        if (!tilesChanged(tiles, movedTiles)) break;
+        tiles = addRandomTile(movedTiles);
+        score += scoreGained;
+        moveCount++;
+        changed = true;
+        if (!continueAfterWin && tiles.some((t) => t.value >= 2048)) {
+          continueAfterWin = true;
+        }
+        if (!canMove(tiles)) {
+          gameOver = true;
+          break;
+        }
+      }
+
+      if (!changed) return state;
+
+      const newBest = Math.max(score, state.bestScore);
+      if (newBest > state.bestScore) {
+        localStorage.setItem("cosmicBestScore", String(newBest));
+      }
+
+      // Bursts run with animations off — strip animation metadata so tiles
+      // render statically at their final positions.
+      const cleanTiles = tiles.map((t) => ({
+        ...t,
+        isNew: false,
+        isMerged: false,
+        prevRow: undefined,
+        prevCol: undefined,
+      }));
+
+      return {
+        ...state,
+        tiles: cleanTiles,
+        score,
+        bestScore: newBest,
+        gameOver,
+        won,
+        continueAfterWin,
+        moveCount,
+      };
+    }
     default:
       return state;
   }
 }
 
-// BOT speed presets (ms between moves)
+// BOT speed presets (ms between moves; 0 = max, driven by requestAnimationFrame)
 export const BOT_SPEEDS = {
   slow: 600,
   normal: 200,
   fast: 80,
   turbo: 30,
+  max: 0,
 } as const;
 
 export type BotSpeed = keyof typeof BOT_SPEEDS;
 
-// Animation duration for slide (ms) — CLEAR_ANIMATIONS fires after this
+// Base animation duration for slide (ms) — shrinks at high BOT speeds
 export const SLIDE_DURATION_MS = 150;
+
+// Effective slide duration for the current mode. Fast modes shorten the
+// animation so it finishes before the next move lands.
+function effectiveSlideMs(botActive: boolean, speed: BotSpeed, animations: boolean): number {
+  if (!animations) return 0;
+  if (!botActive) return SLIDE_DURATION_MS;
+  const interval = BOT_SPEEDS[speed];
+  if (interval === 0) return 45; // max: one move per ~16ms frame
+  return Math.min(SLIDE_DURATION_MS, Math.round(interval * 0.8));
+}
 
 export function useGame() {
   const [state, dispatch] = useReducer(gameReducer, undefined, initGame);
@@ -247,15 +337,21 @@ export function useGame() {
   // BOT state
   const [botActive, setBotActive] = useState(false);
   const [botSpeed, setBotSpeed] = useState<BotSpeed>("normal");
-  const botIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [botAnimations, setBotAnimations] = useState(true);
+  const [botMps, setBotMps] = useState(0); // measured moves per second
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  const slideDurationMs = effectiveSlideMs(botActive, botSpeed, botAnimations);
+  const slideMsRef = useRef(slideDurationMs);
+  slideMsRef.current = slideDurationMs;
+
   const scheduleAnimClear = useCallback(() => {
+    if (slideMsRef.current === 0) return; // animations disabled — nothing to clear
     if (animTimerRef.current) clearTimeout(animTimerRef.current);
     animTimerRef.current = setTimeout(() => {
       dispatch({ type: "CLEAR_ANIMATIONS" });
-    }, SLIDE_DURATION_MS + 60); // slight buffer after slide finishes
+    }, slideMsRef.current + 60); // slight buffer after slide finishes
   }, []);
 
   const move = useCallback((direction: Direction) => {
@@ -271,7 +367,7 @@ export function useGame() {
     dispatch({ type: "CONTINUE" });
   }, []);
 
-  // BOT tick
+  // BOT tick — one move
   const botTick = useCallback(() => {
     const s = stateRef.current;
     if (s.gameOver || (s.won && !s.continueAfterWin)) {
@@ -287,19 +383,68 @@ export function useGame() {
     }
   }, [scheduleAnimClear]);
 
-  // Start/stop BOT
+  // Start/stop BOT driver
   useEffect(() => {
-    if (botIntervalRef.current) {
-      clearInterval(botIntervalRef.current);
-      botIntervalRef.current = null;
+    if (!botActive) return;
+
+    const interval = BOT_SPEEDS[botSpeed];
+    if (interval > 0) {
+      const id = setInterval(botTick, interval);
+      return () => clearInterval(id);
     }
-    if (botActive) {
-      botIntervalRef.current = setInterval(botTick, BOT_SPEEDS[botSpeed]);
-    }
-    return () => {
-      if (botIntervalRef.current) clearInterval(botIntervalRef.current);
+
+    // "max" speed: drive from requestAnimationFrame while visible.
+    // rAF never fires on hidden pages, so fall back to setTimeout there —
+    // browsers throttle hidden-page timers to ~1/second, but the burst's
+    // time budget lets each wakeup still process a full batch of moves.
+    let rafId = 0;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+
+    const loop = () => {
+      if (stopped) return;
+      if (botAnimations) {
+        // One animated move per frame (~60 moves/s)
+        botTick();
+      } else {
+        // Unlimited: fill ~half the frame budget with moves, render once
+        dispatch({ type: "BOT_BURST", steps: 3000, budgetMs: 8 });
+      }
+      schedule();
     };
-  }, [botActive, botSpeed, botTick]);
+    const schedule = () => {
+      if (stopped) return;
+      if (document.visibilityState === "hidden") {
+        timeoutId = setTimeout(loop, 16);
+      } else {
+        rafId = requestAnimationFrame(loop);
+      }
+    };
+    schedule();
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(rafId);
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    };
+  }, [botActive, botSpeed, botAnimations, botTick]);
+
+  // Moves-per-second counter (updated twice a second to keep renders cheap)
+  const mpsSampleRef = useRef({ count: 0, time: 0 });
+  useEffect(() => {
+    if (!botActive) {
+      setBotMps(0);
+      return;
+    }
+    mpsSampleRef.current = { count: stateRef.current.moveCount, time: performance.now() };
+    const id = setInterval(() => {
+      const now = performance.now();
+      const count = stateRef.current.moveCount;
+      const dt = (now - mpsSampleRef.current.time) / 1000;
+      if (dt > 0) setBotMps(Math.round((count - mpsSampleRef.current.count) / dt));
+      mpsSampleRef.current = { count, time: now };
+    }, 500);
+    return () => clearInterval(id);
+  }, [botActive]);
 
   // Stop BOT on game over
   useEffect(() => {
@@ -310,6 +455,12 @@ export function useGame() {
 
   const toggleBot = useCallback(() => {
     setBotActive((v) => !v);
+  }, []);
+
+  const toggleBotAnimations = useCallback(() => {
+    setBotAnimations((v) => !v);
+    // Drop any in-flight animation flags so tiles don't replay stale slides
+    dispatch({ type: "CLEAR_ANIMATIONS" });
   }, []);
 
   const startNewBotGame = useCallback(() => {
@@ -355,5 +506,9 @@ export function useGame() {
     setBotSpeed,
     toggleBot,
     startNewBotGame,
+    botAnimations,
+    toggleBotAnimations,
+    botMps,
+    slideDurationMs,
   };
 }

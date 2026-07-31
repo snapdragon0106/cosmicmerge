@@ -15,12 +15,13 @@ import { useEffect, useRef } from "react";
 import { motion, useAnimation } from "framer-motion";
 import type { Tile } from "@/hooks/useGame";
 import { getCelestialBody, getTileClassName } from "@/lib/celestialData";
-import { SLIDE_DURATION_MS } from "@/hooks/useGame";
 
 interface GameTileProps {
   tile: Tile;
   tileSize: number;
   gap: number;
+  slideMs: number;             // effective slide duration (shrinks at high BOT speed)
+  animationsEnabled: boolean;  // false = render statically for max throughput
 }
 
 interface Particle {
@@ -35,9 +36,12 @@ interface Particle {
 
 // Snappy ease-out for slides
 const SLIDE_EASE = [0.23, 1, 0.32, 1] as const;
-const SLIDE_DURATION_S = SLIDE_DURATION_MS / 1000;
 
-export default function GameTile({ tile, tileSize, gap }: GameTileProps) {
+// Below this slide duration, merge pops and particles are skipped — at such
+// speeds they would overlap constantly and just burn frame time.
+const EFFECTS_MIN_SLIDE_MS = 50;
+
+export default function GameTile({ tile, tileSize, gap, slideMs, animationsEnabled }: GameTileProps) {
   const celestial = getCelestialBody(tile.value);
   const tileClass = getTileClassName(tile.value);
   const controls = useAnimation();
@@ -58,6 +62,12 @@ export default function GameTile({ tile, tileSize, gap }: GameTileProps) {
 
   // Trigger slide animation whenever position changes
   useEffect(() => {
+    if (!animationsEnabled) {
+      // Static rendering: snap straight to the final position
+      controls.set({ x: 0, y: 0, scale: 1, opacity: 1 });
+      return;
+    }
+    const slideS = slideMs / 1000;
     if (tile.isNew) {
       // New tile: pop in from scale 0
       controls.set({ x: 0, y: 0, scale: 0.1, opacity: 0 });
@@ -69,7 +79,7 @@ export default function GameTile({ tile, tileSize, gap }: GameTileProps) {
           stiffness: 500,
           damping: 22,
           mass: 0.6,
-          delay: SLIDE_DURATION_S * 0.6, // appear after slide settles
+          delay: slideS * 0.6, // appear after slide settles
         },
       });
     } else if (dx !== 0 || dy !== 0) {
@@ -79,19 +89,21 @@ export default function GameTile({ tile, tileSize, gap }: GameTileProps) {
         x: 0,
         y: 0,
         transition: {
-          duration: SLIDE_DURATION_S,
+          duration: slideS,
           ease: SLIDE_EASE,
         },
       });
     } else {
       controls.set({ x: 0, y: 0, scale: 1, opacity: 1 });
     }
-  }, [tile.row, tile.col, tile.isNew]);
+  }, [tile.row, tile.col, tile.isNew, animationsEnabled]);
 
-  // Merge pop burst
+  // Merge pop burst — skipped at high speed where pops would constantly overlap
+  const showEffects = animationsEnabled && slideMs >= EFFECTS_MIN_SLIDE_MS;
   useEffect(() => {
     if (tile.isMerged && !didMergeRef.current) {
       didMergeRef.current = true;
+      if (!showEffects) return;
       // Wait for slide to finish, then pop
       const t = setTimeout(() => {
         controls.start({
@@ -103,13 +115,13 @@ export default function GameTile({ tile, tileSize, gap }: GameTileProps) {
           },
         });
         spawnParticles();
-      }, SLIDE_DURATION_MS);
+      }, slideMs);
       return () => clearTimeout(t);
     }
     if (!tile.isMerged) {
       didMergeRef.current = false;
     }
-  }, [tile.isMerged]);
+  }, [tile.isMerged, showEffects]);
 
   function spawnParticles() {
     const canvas = canvasRef.current;
@@ -195,22 +207,24 @@ export default function GameTile({ tile, tileSize, gap }: GameTileProps) {
         gap: 1,
         // Use transform for GPU-accelerated animation
         position: "absolute",
-        willChange: "transform",
+        willChange: animationsEnabled ? "transform" : undefined,
       }}
     >
-      {/* Particle canvas — centered over tile */}
-      <canvas
-        ref={canvasRef}
-        width={tileSize * 2.5}
-        height={tileSize * 2.5}
-        style={{
-          position: "absolute",
-          left: -(tileSize * 0.75),
-          top: -(tileSize * 0.75),
-          pointerEvents: "none",
-          zIndex: 20,
-        }}
-      />
+      {/* Particle canvas — centered over tile (only mounted when effects run) */}
+      {showEffects && (
+        <canvas
+          ref={canvasRef}
+          width={tileSize * 2.5}
+          height={tileSize * 2.5}
+          style={{
+            position: "absolute",
+            left: -(tileSize * 0.75),
+            top: -(tileSize * 0.75),
+            pointerEvents: "none",
+            zIndex: 20,
+          }}
+        />
+      )}
 
       {/* Celestial emoji */}
       <span

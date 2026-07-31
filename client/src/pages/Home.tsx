@@ -39,6 +39,10 @@ export default function Home() {
     setBotSpeed,
     toggleBot,
     startNewBotGame,
+    botAnimations,
+    toggleBotAnimations,
+    botMps,
+    slideDurationMs,
   } = useGame();
   const [boardSize, setBoardSize] = useState(360);
   const [showGuide, setShowGuide] = useState(false);
@@ -209,6 +213,8 @@ export default function Home() {
             tiles={state.tiles}
             onMove={move}
             boardSize={boardSize}
+            slideMs={slideDurationMs}
+            animationsEnabled={botAnimations}
           />
           {showOverlay && !botActive && (
             <GameOverlay
@@ -299,8 +305,11 @@ export default function Home() {
         <BotPanel
           botActive={botActive}
           botSpeed={botSpeed}
+          botAnimations={botAnimations}
+          botMps={botMps}
           onToggle={toggleBot}
           onSpeedChange={(s: BotSpeed) => setBotSpeed(s)}
+          onToggleAnimations={toggleBotAnimations}
           onNewBotGame={startNewBotGame}
         />
 

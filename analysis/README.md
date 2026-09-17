@@ -8,7 +8,8 @@
 
 ## 成果物
 
-- `BUMP_OF_CHICKEN_analysis_TAB.txt` — 解析レポート＋TAB譜（本体）
+- `BUMP_OF_CHICKEN_analysis_TAB.pdf` — 解析レポート＋TAB譜（A4・8ページ／印刷用）
+- `BUMP_OF_CHICKEN_analysis_TAB.txt` — 同内容のプレーンテキスト版
 - `data/chords_sounding.json` — 小節ごとのコード（実音表記）と開始時刻
 - `data/chords_shapes.txt` — 同上を半音下げ運指（Dキー表記）に変換したもの
 - `data/bassline_midi.json` — 8分音符グリッドのベース音（MIDIノート番号）
@@ -33,7 +34,12 @@ python3 scripts/04_bar_chords.py     # 小節単位のコード確定
 python3 scripts/05_diatonic_chords.py
 python3 scripts/06_vocal_activity.py # セクション判定用のボーカル検出
 python3 scripts/07_bassline.py       # ベースライン抽出
+python3 scripts/09_tab_blocks.py     # TAB譜ブロックを桁揃えして生成
+python3 scripts/08_make_pdf.py       # テキスト版から PDF を組版
 ```
+
+PDF は IPAゴシック（等幅）を埋め込んでいる。半角=0.5em／全角=1.0em なので、
+日本語の解説文と TAB の桁揃えが同じフォントで両立する。
 
 スクリプトはカレントディレクトリの `src.opus` と中間ファイル（`.npy`）を
 前提にしている。音源そのものは著作物のためリポジトリには含めていない。
